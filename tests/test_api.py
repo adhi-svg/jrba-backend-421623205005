@@ -1,4 +1,6 @@
 # AI-assisted (Copilot), checked by me.
+from datetime import date
+
 import pytest
 
 import app as library_app
@@ -250,3 +252,130 @@ def test_member_summary_counts_active_overdue_and_fines():
         "overdue_loans": 1,
         "total_fine": 10,
     }
+
+
+def test_borrow_rejects_book_with_no_available_copies(client):
+    response = client.post(
+        "/loans",
+        json={"book_id": 7, "member_id": 4, "borrowed_on": "2026-12-06"},
+        headers=KEY,
+    )
+    assert response.status_code == 409
+    assert response.get_json() == {"error": "No copies available"}
+
+
+def test_borrow_creates_loan_with_due_date(client):
+    response = client.post(
+        "/loans",
+        json={"book_id": 6, "member_id": 4, "borrowed_on": "2026-12-06"},
+        headers=KEY,
+    )
+    assert response.status_code == 201
+    assert response.get_json() == {
+        "id": 9,
+        "book_id": 6,
+        "member_id": 4,
+        "borrowed_on": "2026-12-06",
+        "due_on": "2026-12-20",
+        "returned_on": None,
+        "fine": 0,
+    }
+
+
+def test_borrow_defaults_borrowed_date_to_today(client):
+    response = client.post(
+        "/loans", json={"book_id": 6, "member_id": 4}, headers=KEY
+    )
+    assert response.status_code == 201
+    body = response.get_json()
+    assert body["borrowed_on"] == date.today().isoformat()
+    assert body["due_on"] == loans.due_date(body["borrowed_on"])
+
+
+def test_return_saves_date_and_fine_and_rejects_second_return(client):
+    response = client.post(
+        "/loans/5/return", json={"returned_on": "2026-12-06"}, headers=KEY
+    )
+    assert response.status_code == 200
+    body = response.get_json()
+    assert body["returned_on"] == "2026-12-06"
+    assert body["fine"] == 34
+
+    response = client.post(
+        "/loans/5/return", json={"returned_on": "2026-12-06"}, headers=KEY
+    )
+    assert response.status_code == 409
+    assert response.get_json() == {"error": "Loan already returned"}
+
+
+def test_return_defaults_returned_date_to_today(client):
+    response = client.post("/loans/2/return", headers=KEY)
+    assert response.status_code == 200
+    body = response.get_json()
+    assert body["returned_on"] == date.today().isoformat()
+    assert body["fine"] == loans.calculate_fine(
+        body["due_on"], date.today().isoformat()
+    )
+
+
+def test_member_summary_matches_seed_data(client):
+    response = client.get("/members/2/summary?today=2026-12-06")
+    assert response.status_code == 200
+    assert response.get_json() == {
+        "member_id": 2,
+        "name": "Divya R",
+        "active_loans": 1,
+        "overdue_loans": 1,
+        "total_fine": 10,
+    }
+
+
+def test_member_cannot_borrow_more_than_three_active_loans(client):
+    first = client.post(
+        "/loans",
+        json={"book_id": 3, "member_id": 1, "borrowed_on": "2026-12-06"},
+        headers=KEY,
+    )
+    second = client.post(
+        "/loans",
+        json={"book_id": 5, "member_id": 1, "borrowed_on": "2026-12-06"},
+        headers=KEY,
+    )
+    third = client.post(
+        "/loans",
+        json={"book_id": 9, "member_id": 1, "borrowed_on": "2026-12-06"},
+        headers=KEY,
+    )
+    assert first.status_code == 201
+    assert second.status_code == 201
+    assert third.status_code == 409
+    assert third.get_json() == {"error": "Member already has 3 books on loan"}
+
+
+def test_loan_endpoints_handle_missing_resources_and_require_api_key(client):
+    missing_member = client.post(
+        "/loans",
+        json={"book_id": 1, "member_id": 99, "borrowed_on": "2026-12-06"},
+        headers=KEY,
+    )
+    assert missing_member.status_code == 404
+    assert missing_member.get_json() == {"error": "Member not found"}
+
+    missing_book = client.post(
+        "/loans",
+        json={"book_id": 99, "member_id": 1, "borrowed_on": "2026-12-06"},
+        headers=KEY,
+    )
+    assert missing_book.status_code == 404
+    assert missing_book.get_json() == {"error": "Book not found"}
+
+    missing_loan = client.post("/loans/99/return", headers=KEY)
+    assert missing_loan.status_code == 404
+    assert missing_loan.get_json() == {"error": "Loan not found"}
+
+    missing_member_summary = client.get("/members/99/summary")
+    assert missing_member_summary.status_code == 404
+    assert missing_member_summary.get_json() == {"error": "Member not found"}
+    assert client.post(
+        "/loans", json={"book_id": 6, "member_id": 4}
+    ).status_code == 401
