@@ -12,7 +12,7 @@ def days_late(due_on, returned_on):
     """Return how many days after the due date the book came back (0 if on time)."""
     due = date.fromisoformat(due_on)
     returned = date.fromisoformat(returned_on)
-    late = (due - returned).days
+    late = (returned - due).days
     if late < 0:
         late = 0
     return late

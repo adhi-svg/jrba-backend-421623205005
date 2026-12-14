@@ -217,3 +217,9 @@ def test_search_filter_does_not_allow_sql_injection(client):
 
 def test_due_date_is_fourteen_days_after_borrowing():
     assert loans.due_date("2026-12-06") == "2026-12-20"
+
+
+def test_days_late_counts_only_days_after_due_date():
+    assert loans.days_late("2026-11-03", "2026-11-08") == 5
+    assert loans.days_late("2026-11-15", "2026-11-14") == 0
+    assert loans.days_late("2026-11-15", "2026-11-15") == 0
