@@ -227,3 +227,8 @@ def test_days_late_counts_only_days_after_due_date():
 
 def test_fine_is_capped_at_maximum():
     assert loans.calculate_fine("2026-10-01", "2026-11-25") == 100
+
+
+def test_cannot_borrow_at_active_loan_limit():
+    assert loans.can_borrow(2) is True
+    assert loans.can_borrow(3) is False
