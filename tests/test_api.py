@@ -232,3 +232,9 @@ def test_fine_is_capped_at_maximum():
 def test_cannot_borrow_at_active_loan_limit():
     assert loans.can_borrow(2) is True
     assert loans.can_borrow(3) is False
+
+
+def test_is_overdue_compares_dates_and_excludes_returned_loans():
+    assert loans.is_overdue("2026-11-24", None, "2026-12-06") is True
+    assert loans.is_overdue("2026-12-06", None, "2026-12-06") is False
+    assert loans.is_overdue("2026-11-24", "2026-11-23", "2026-12-06") is False
