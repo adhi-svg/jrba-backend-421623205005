@@ -2,6 +2,7 @@
 import pytest
 
 import app as library_app
+import loans
 
 
 KEY = {"X-API-Key": "kalvi-dev-key"}
@@ -212,3 +213,7 @@ def test_search_filter_does_not_allow_sql_injection(client):
     response = client.get("/books?search=%27%20OR%20%271%27%3D%271")
     assert response.status_code == 200
     assert response.get_json()["count"] == 0
+
+
+def test_due_date_is_fourteen_days_after_borrowing():
+    assert loans.due_date("2026-12-06") == "2026-12-20"

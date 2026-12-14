@@ -7,7 +7,7 @@ MAX_ACTIVE_LOANS = 3    # a member can hold at most 3 books at a time
 def due_date(borrowed_on):
     """Return the due date (YYYY-MM-DD) for a book borrowed on borrowed_on."""
     borrowed = date.fromisoformat(borrowed_on)
-    return str(borrowed + timedelta(days=LOAN_DAYS - 1))
+    return str(borrowed + timedelta(days=LOAN_DAYS))
 def days_late(due_on, returned_on):
     """Return how many days after the due date the book came back (0 if on time)."""
     due = date.fromisoformat(due_on)
